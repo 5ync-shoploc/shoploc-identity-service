@@ -1,6 +1,8 @@
 package com.shoploc.shoplocidentityservice.profile;
 
+import com.shoploc.shoplocidentityservice.keycloak.InvalidCredentialsException;
 import com.shoploc.shoplocidentityservice.keycloak.KeycloakAdminClient;
+import com.shoploc.shoplocidentityservice.keycloak.KeycloakTokenClient;
 import com.shoploc.shoplocidentityservice.keycloak.UserNotFoundException;
 import com.shoploc.shoplocidentityservice.profile.dto.ProfileResponse;
 import com.shoploc.shoplocidentityservice.profile.entity.UtilisateurEntity;
@@ -18,6 +20,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -31,6 +34,9 @@ class ProfileServiceTest {
 
     @Mock
     KeycloakAdminClient keycloak;
+
+    @Mock
+    KeycloakTokenClient tokenClient;
 
     @InjectMocks
     ProfileServiceImpl service;
@@ -85,5 +91,29 @@ class ProfileServiceTest {
         service.updateProfile("user-123", Role.CLIENT, new UpdateProfileRequest("Dupont", "Julie", "julie@mail.fr", ""));
 
         verify(keycloak).updateUser("user-123", "julie@mail.fr", "Julie", "Dupont", null);
+    }
+
+    @Test
+    void changePassword_verifie_l_ancien_mot_de_passe_puis_enregistre_le_nouveau() {
+        when(repository.findByKeycloakId("user-123")).thenReturn(Optional.of(julie("0612345678")));
+
+        service.changePassword("user-123", Role.CLIENT,
+                new ChangePasswordRequest("ancienmdp", "nouveaumdp"));
+
+        verify(tokenClient).login("julie@mail.fr", "ancienmdp");
+        verify(keycloak).resetPassword("user-123", "nouveaumdp");
+    }
+
+    @Test
+    void changePassword_ancien_mot_de_passe_incorrect_ne_change_rien() {
+        when(repository.findByKeycloakId("user-123")).thenReturn(Optional.of(julie("0612345678")));
+        when(tokenClient.login("julie@mail.fr", "mauvais")).thenThrow(new InvalidCredentialsException());
+
+        assertThatThrownBy(() -> service.changePassword("user-123", Role.CLIENT,
+                new ChangePasswordRequest("mauvais", "nouveaumdp")))
+                .isInstanceOf(InvalidCurrentPasswordException.class)
+                .hasMessageContaining("Mot de passe actuel incorrect");
+
+        verify(keycloak, never()).resetPassword("user-123", "nouveaumdp");
     }
 }

@@ -100,6 +100,9 @@ public class KeycloakAdminClient {
      */
     public void updateUser(String userId, String email, String firstName, String lastName, String phone) {
         Map<String, Object> user = new HashMap<>(fetchUser(userId));
+        // L'inscription utilise l'e-mail comme nom d'utilisateur : il doit suivre
+        // le changement d'adresse, sinon la connexion avec le nouvel e-mail échoue.
+        user.put("username", email);
         user.put("email", email);
         user.put("firstName", firstName);
         user.put("lastName", lastName);
@@ -121,6 +124,26 @@ public class KeycloakAdminClient {
                 .retrieve()
                 .onStatus(status -> status.value() == HttpStatus.CONFLICT.value(), (request, response) -> {
                     throw new EmailAlreadyUsedException(email);
+                })
+                .toBodilessEntity();
+    }
+
+    /**
+     * Remplace le mot de passe du compte. Le changement est immédiat et
+     * n'impose pas de le modifier à la prochaine connexion.
+     *
+     * @throws UserNotFoundException si l'utilisateur n'existe pas (HTTP 404 de Keycloak)
+     */
+    public void resetPassword(String userId, String password) {
+        restClient.put()
+                .uri("/users/{id}/reset-password", userId)
+                .body(Map.of(
+                        "type", "password",
+                        "value", password,
+                        "temporary", false))
+                .retrieve()
+                .onStatus(status -> status.value() == HttpStatus.NOT_FOUND.value(), (request, response) -> {
+                    throw new UserNotFoundException(userId);
                 })
                 .toBodilessEntity();
     }

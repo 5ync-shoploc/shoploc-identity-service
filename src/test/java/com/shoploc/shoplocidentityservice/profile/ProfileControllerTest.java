@@ -19,6 +19,7 @@ import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -33,8 +34,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ProfileControllerTest {
 
     private static final String URL = "/api/identity/users/me";
+    private static final String PASSWORD_URL = URL + "/password";
     private static final String BODY = """
             {"lastName":"Dupont","firstName":"Julie","email":"julie@mail.fr","phone":"06 12 34 56 78"}""";
+    private static final String PASSWORD_BODY = """
+            {"currentPassword":"ancienmdp","newPassword":"nouveaumdp"}""";
 
     @Autowired
     MockMvc mvc;
@@ -50,6 +54,8 @@ class ProfileControllerTest {
     void sansTokenRenvoie401() throws Exception {
         mvc.perform(get(URL)).andExpect(status().isUnauthorized());
         mvc.perform(put(URL).contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put(PASSWORD_URL).contentType(MediaType.APPLICATION_JSON).content(PASSWORD_BODY))
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(profileService);
@@ -97,6 +103,36 @@ class ProfileControllerTest {
         mvc.perform(put(URL).with(jwt().jwt(j -> j.subject("user-123")))
                         .contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void changerMonMotDePasseRenvoie204() throws Exception {
+        mvc.perform(put(PASSWORD_URL).with(jwt().jwt(j -> j.subject("user-123")))
+                        .contentType(MediaType.APPLICATION_JSON).content(PASSWORD_BODY))
+                .andExpect(status().isNoContent());
+
+        verify(profileService).changePassword("user-123", null,
+                new ChangePasswordRequest("ancienmdp", "nouveaumdp"));
+    }
+
+    @Test
+    void motDePasseActuelIncorrectRenvoie400() throws Exception {
+        doThrow(new InvalidCurrentPasswordException()).when(profileService)
+                .changePassword(eq("user-123"), eq(null), any());
+
+        mvc.perform(put(PASSWORD_URL).with(jwt().jwt(j -> j.subject("user-123")))
+                        .contentType(MediaType.APPLICATION_JSON).content(PASSWORD_BODY))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Mot de passe actuel incorrect"));
+    }
+
+    @Test
+    void nouveauMotDePasseTropCourtRenvoie400() throws Exception {
+        mvc.perform(put(PASSWORD_URL).with(jwt().jwt(j -> j.subject("user-123")))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"currentPassword":"ancienmdp","newPassword":"court"}"""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.newPassword").exists());
     }
 
     @Test
