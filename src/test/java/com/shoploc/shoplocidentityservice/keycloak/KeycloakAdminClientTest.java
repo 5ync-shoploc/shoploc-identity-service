@@ -143,6 +143,7 @@ class KeycloakAdminClientTest {
                 .andRespond(withSuccess(USER_JSON, MediaType.APPLICATION_JSON));
         keycloak.expect(requestTo(BASE + "/users/abc-123"))
                 .andExpect(method(HttpMethod.PUT))
+                .andExpect(jsonPath("$.username").value("julie.d@mail.fr"))
                 .andExpect(jsonPath("$.email").value("julie.d@mail.fr"))
                 .andExpect(jsonPath("$.lastName").value("Durand"))
                 .andExpect(jsonPath("$.enabled").value(true))
@@ -178,5 +179,28 @@ class KeycloakAdminClientTest {
 
         assertThatThrownBy(() -> client.updateUser("abc-123", "pris@mail.fr", "Julie", "Dupont", null))
                 .isInstanceOf(EmailAlreadyUsedException.class);
+    }
+
+    @Test
+    void resetPassword_envoie_le_nouveau_mot_de_passe_sans_changement_force() {
+        keycloak.expect(requestTo(BASE + "/users/abc-123/reset-password"))
+                .andExpect(method(HttpMethod.PUT))
+                .andExpect(jsonPath("$.type").value("password"))
+                .andExpect(jsonPath("$.value").value("nouveaumdp"))
+                .andExpect(jsonPath("$.temporary").value(false))
+                .andRespond(withNoContent());
+
+        client.resetPassword("abc-123", "nouveaumdp");
+
+        keycloak.verify();
+    }
+
+    @Test
+    void resetPassword_404_devient_UserNotFoundException() {
+        keycloak.expect(requestTo(BASE + "/users/abc-123/reset-password"))
+                .andRespond(withStatus(HttpStatus.NOT_FOUND));
+
+        assertThatThrownBy(() -> client.resetPassword("abc-123", "nouveaumdp"))
+                .isInstanceOf(UserNotFoundException.class);
     }
 }

@@ -1,5 +1,6 @@
 package com.shoploc.shoplocidentityservice.profile.controller;
 
+import com.shoploc.shoplocidentityservice.profile.ChangePasswordRequest;
 import com.shoploc.shoplocidentityservice.profile.dto.ProfileResponse;
 import com.shoploc.shoplocidentityservice.profile.UpdateProfileRequest;
 import com.shoploc.shoplocidentityservice.profile.service.ProfileService;
@@ -9,12 +10,14 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Arrays;
@@ -57,6 +60,19 @@ public class ProfileController {
     public ProfileResponse updateMyProfile(@AuthenticationPrincipal Jwt jwt,
                                            @Valid @RequestBody UpdateProfileRequest request) {
         return profileService.updateProfile(jwt.getSubject(), roleOf(jwt), request);
+    }
+
+    @Operation(summary = "Changer mon mot de passe",
+            description = "L'ancien mot de passe est vérifié avant d'enregistrer le nouveau.")
+    @ApiResponse(responseCode = "204", description = "Mot de passe modifié")
+    @ApiResponse(responseCode = "400", description = "Champ manquant, invalide ou mot de passe actuel incorrect")
+    @ApiResponse(responseCode = "401", description = "Token absent, expiré ou invalide")
+    @ApiResponse(responseCode = "404", description = "Le compte du token n'existe plus")
+    @PutMapping("/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(@AuthenticationPrincipal Jwt jwt,
+                               @Valid @RequestBody ChangePasswordRequest request) {
+        profileService.changePassword(jwt.getSubject(), roleOf(jwt), request);
     }
 
     /** Rôle ShopLoc lu dans le claim Keycloak {@code realm_access.roles}. */
