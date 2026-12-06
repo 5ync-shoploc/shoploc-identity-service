@@ -1,5 +1,6 @@
 package com.shoploc.shoplocidentityservice.error;
 
+import com.shoploc.shoplocidentityservice.auth.RoleNotAllowedException;
 import com.shoploc.shoplocidentityservice.keycloak.EmailAlreadyUsedException;
 import com.shoploc.shoplocidentityservice.keycloak.InvalidCredentialsException;
 import com.shoploc.shoplocidentityservice.keycloak.UserNotFoundException;
@@ -36,7 +37,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ProblemDetail handleUnreadable(HttpMessageNotReadableException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
-                "Corps de requête invalide (rôles acceptés : CLIENT, COMMERCANT, COLLECTIVITE)");
+                "Corps de requête invalide (rôles acceptés : CLIENT, COMMERCANT)");
+    }
+
+    /** 400 : rôle réservé (COLLECTIVITE, ADMIN), non disponible à l'inscription publique. */
+    @ExceptionHandler(RoleNotAllowedException.class)
+    ProblemDetail handleRoleNotAllowed(RoleNotAllowedException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
     }
 
     /** 409 : l'e-mail doit être unique. */
