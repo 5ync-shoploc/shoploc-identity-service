@@ -73,6 +73,16 @@ class AuthControllerTest {
     }
 
     @Test
+    void role_collectivite_refuse_renvoie_400() throws Exception {
+        when(registrationService.register(any())).thenThrow(new RoleNotAllowedException(Role.COLLECTIVITE));
+
+        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"lastName":"Dupont","firstName":"Julie","email":"julie@mail.fr",
+                         "password":"motdepasse","role":"COLLECTIVITE"}"""))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void email_deja_utilise_renvoie_409() throws Exception {
         when(registrationService.register(any())).thenThrow(new EmailAlreadyUsedException("julie@mail.fr"));
 

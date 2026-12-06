@@ -8,7 +8,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import com.shoploc.shoplocidentityservice.user.Role;
+
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Inscription d'un utilisateur : création du compte dans Keycloak, attribution du
@@ -20,6 +23,9 @@ public class RegistrationService {
 
     private static final Logger log = LoggerFactory.getLogger(RegistrationService.class);
 
+    /** Rôles qu'un visiteur peut choisir lui-même ; COLLECTIVITE et ADMIN sont attribués depuis Keycloak. */
+    static final Set<Role> PUBLIC_ROLES = Set.of(Role.CLIENT, Role.COMMERCANT);
+
     private final KeycloakAdminClient keycloak;
     private final UtilisateurRepository utilisateurRepository;
 
@@ -29,6 +35,10 @@ public class RegistrationService {
     }
 
     public RegisterResponse register(RegisterRequest request) {
+        if (!PUBLIC_ROLES.contains(request.role())) {
+            throw new RoleNotAllowedException(request.role());
+        }
+
         // L'e-mail sert d'identifiant : on le normalise pour garantir l'unicité
         String email = request.email().trim().toLowerCase(Locale.ROOT);
         String lastName = request.lastName().trim();

@@ -7,6 +7,8 @@ import com.shoploc.shoplocidentityservice.profile.repository.UtilisateurReposito
 import com.shoploc.shoplocidentityservice.user.Role;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -17,6 +19,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -66,5 +69,15 @@ class RegistrationServiceTest {
                 .isInstanceOf(IllegalStateException.class);
 
         verify(keycloak).deleteUser("user-123");
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"COLLECTIVITE", "ADMIN"})
+    void role_reserve_refuse_sans_creer_de_compte(Role role) {
+        assertThatThrownBy(() -> service.register(
+                new RegisterRequest("Dupont", "Julie", "julie@mail.fr", "motdepasse", role)))
+                .isInstanceOf(RoleNotAllowedException.class);
+
+        verifyNoInteractions(keycloak, utilisateurRepository);
     }
 }
