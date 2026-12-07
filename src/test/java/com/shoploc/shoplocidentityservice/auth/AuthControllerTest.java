@@ -68,17 +68,7 @@ class AuthControllerTest {
     void role_inconnu_renvoie_400() throws Exception {
         mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content("""
                         {"lastName":"Dupont","firstName":"Julie","email":"julie@mail.fr",
-                         "password":"motdepasse","role":"SUPERADMIN"}"""))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void role_collectivite_refuse_renvoie_400() throws Exception {
-        when(registrationService.register(any())).thenThrow(new RoleNotAllowedException(Role.COLLECTIVITE));
-
-        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content("""
-                        {"lastName":"Dupont","firstName":"Julie","email":"julie@mail.fr",
-                         "password":"motdepasse","role":"COLLECTIVITE"}"""))
+                         "password":"motdepasse","role":"ADMIN"}"""))
                 .andExpect(status().isBadRequest());
     }
 

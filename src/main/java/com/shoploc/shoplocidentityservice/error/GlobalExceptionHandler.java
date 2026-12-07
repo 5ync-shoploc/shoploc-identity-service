@@ -1,10 +1,8 @@
 package com.shoploc.shoplocidentityservice.error;
 
-import com.shoploc.shoplocidentityservice.auth.RoleNotAllowedException;
 import com.shoploc.shoplocidentityservice.keycloak.EmailAlreadyUsedException;
 import com.shoploc.shoplocidentityservice.keycloak.InvalidCredentialsException;
 import com.shoploc.shoplocidentityservice.keycloak.UserNotFoundException;
-import com.shoploc.shoplocidentityservice.profile.InvalidCurrentPasswordException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -37,13 +35,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ProblemDetail handleUnreadable(HttpMessageNotReadableException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
-                "Corps de requête invalide (rôles acceptés : CLIENT, COMMERCANT)");
-    }
-
-    /** 400 : rôle réservé (COLLECTIVITE, ADMIN), non disponible à l'inscription publique. */
-    @ExceptionHandler(RoleNotAllowedException.class)
-    ProblemDetail handleRoleNotAllowed(RoleNotAllowedException e) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+                "Corps de requête invalide (rôles acceptés : CLIENT, COMMERCANT, COLLECTIVITE)");
     }
 
     /** 409 : l'e-mail doit être unique. */
@@ -56,12 +48,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidCredentialsException.class)
     ProblemDetail handleInvalidCredentials(InvalidCredentialsException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, e.getMessage());
-    }
-
-    /** 400 : l'ancien mot de passe fourni pour le changement n'est pas le bon. */
-    @ExceptionHandler(InvalidCurrentPasswordException.class)
-    ProblemDetail handleInvalidCurrentPassword(InvalidCurrentPasswordException e) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
     }
 
     /** 404 : le compte du token n'existe plus dans Keycloak. */

@@ -6,6 +6,5 @@ package com.shoploc.shoplocidentityservice.user;
 public enum Role {
     CLIENT,
     COMMERCANT,
-    COLLECTIVITE,
-    ADMIN
+    COLLECTIVITE
 }
