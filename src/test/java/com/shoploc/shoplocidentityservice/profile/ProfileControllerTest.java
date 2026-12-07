@@ -2,6 +2,9 @@ package com.shoploc.shoplocidentityservice.profile;
 
 import com.shoploc.shoplocidentityservice.config.SecurityConfig;
 import com.shoploc.shoplocidentityservice.keycloak.EmailAlreadyUsedException;
+import com.shoploc.shoplocidentityservice.profile.controller.ProfileController;
+import com.shoploc.shoplocidentityservice.profile.dto.ProfileResponse;
+import com.shoploc.shoplocidentityservice.profile.service.ProfileService;
 import com.shoploc.shoplocidentityservice.user.Role;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +19,7 @@ import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -30,8 +34,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ProfileControllerTest {
 
     private static final String URL = "/api/identity/users/me";
+    private static final String PASSWORD_URL = URL + "/password";
     private static final String BODY = """
             {"lastName":"Dupont","firstName":"Julie","email":"julie@mail.fr","phone":"06 12 34 56 78"}""";
+    private static final String PASSWORD_BODY = """
+            {"currentPassword":"ancienmdp","newPassword":"nouveaumdp"}""";
 
     @Autowired
     MockMvc mvc;
@@ -44,16 +51,18 @@ class ProfileControllerTest {
     }
 
     @Test
-    void sans_token_renvoie_401() throws Exception {
+    void sansTokenRenvoie401() throws Exception {
         mvc.perform(get(URL)).andExpect(status().isUnauthorized());
         mvc.perform(put(URL).contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put(PASSWORD_URL).contentType(MediaType.APPLICATION_JSON).content(PASSWORD_BODY))
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(profileService);
     }
 
     @Test
-    void consulter_mon_profil_utilise_le_sub_et_le_role_du_token() throws Exception {
+    void consulterMonProfilUtiliseLeSubEtLeRoleDuToken() throws Exception {
         when(profileService.getProfile("user-123", Role.CLIENT)).thenReturn(julie());
 
         mvc.perform(get(URL).with(jwt().jwt(j -> j.subject("user-123")
@@ -65,7 +74,7 @@ class ProfileControllerTest {
     }
 
     @Test
-    void modifier_mon_profil_renvoie_200() throws Exception {
+    void modifierMoProfilRenvoie200() throws Exception {
         when(profileService.updateProfile(eq("user-123"), eq(Role.CLIENT), any())).thenReturn(julie());
 
         mvc.perform(put(URL).with(jwt().jwt(j -> j.subject("user-123")
@@ -79,7 +88,7 @@ class ProfileControllerTest {
     }
 
     @Test
-    void telephone_invalide_renvoie_400() throws Exception {
+    void telephoneInvalideRenvoie400() throws Exception {
         mvc.perform(put(URL).with(jwt().jwt(j -> j.subject("user-123")))
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"lastName":"Dupont","firstName":"Julie","email":"julie@mail.fr","phone":"abc"}"""))
@@ -88,7 +97,7 @@ class ProfileControllerTest {
     }
 
     @Test
-    void email_deja_pris_par_un_autre_compte_renvoie_409() throws Exception {
+    void emailDejaPrisParUnAutreCompteRenvoie409() throws Exception {
         when(profileService.updateProfile(any(), any(), any())).thenThrow(new EmailAlreadyUsedException("julie@mail.fr"));
 
         mvc.perform(put(URL).with(jwt().jwt(j -> j.subject("user-123")))
@@ -97,7 +106,37 @@ class ProfileControllerTest {
     }
 
     @Test
-    void roleOf_sans_claim_realm_access_renvoie_null() {
+    void changerMonMotDePasseRenvoie204() throws Exception {
+        mvc.perform(put(PASSWORD_URL).with(jwt().jwt(j -> j.subject("user-123")))
+                        .contentType(MediaType.APPLICATION_JSON).content(PASSWORD_BODY))
+                .andExpect(status().isNoContent());
+
+        verify(profileService).changePassword("user-123", null,
+                new ChangePasswordRequest("ancienmdp", "nouveaumdp"));
+    }
+
+    @Test
+    void motDePasseActuelIncorrectRenvoie400() throws Exception {
+        doThrow(new InvalidCurrentPasswordException()).when(profileService)
+                .changePassword(eq("user-123"), eq(null), any());
+
+        mvc.perform(put(PASSWORD_URL).with(jwt().jwt(j -> j.subject("user-123")))
+                        .contentType(MediaType.APPLICATION_JSON).content(PASSWORD_BODY))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Mot de passe actuel incorrect"));
+    }
+
+    @Test
+    void nouveauMotDePasseTropCourtRenvoie400() throws Exception {
+        mvc.perform(put(PASSWORD_URL).with(jwt().jwt(j -> j.subject("user-123")))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"currentPassword":"ancienmdp","newPassword":"court"}"""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.newPassword").exists());
+    }
+
+    @Test
+    void roleOfSansClaimRealmAccessRenvoieNull() {
         var token = org.springframework.security.oauth2.jwt.Jwt.withTokenValue("t")
                 .header("alg", "none").subject("user-123").build();
         org.assertj.core.api.Assertions.assertThat(ProfileController.roleOf(token)).isNull();
